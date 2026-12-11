@@ -342,7 +342,7 @@ sensor:
 
   - platform: combination
     state_class: measurement
-    type: mean
+    type: min
     name: "${name_prefix}Battery Voltage"
     id: Battery_Voltage
     sources:
