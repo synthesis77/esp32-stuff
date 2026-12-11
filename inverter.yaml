@@ -8,7 +8,7 @@ preferences:
 esp32:
   board: esp32-c3-devkitm-1
   framework:
-    type: arduino
+    type: esp-idf
 
 # Enable logging
 logger:
@@ -41,6 +41,10 @@ wifi:
     password: !secret inverter_ap_password
 
 captive_portal:
+
+web_server:
+  local: true
+  version: 3
 
 
 # LED BLINKING
@@ -127,6 +131,7 @@ packages:
       rx_pin: GPIO20
       id_suffix: ${inverter1_suffix}
       name_suffix: ${inverter1_name_suffix}
+      subdevice_id: Inverter_A
   inverter2: !include
     file: single-pow-hvm62k-48v-lip.yaml
     vars:
@@ -134,6 +139,7 @@ packages:
       rx_pin: GPIO9
       id_suffix: ${inverter2_suffix}
       name_suffix:  ${inverter2_name_suffix}
+      subdevice_id: Inverter_A
 
 
 # preferences
