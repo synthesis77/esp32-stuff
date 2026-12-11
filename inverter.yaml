@@ -190,6 +190,10 @@ sensor:
     id: Daily_PV_Energy
     power_id: PV_Power
 
+  - <<: *daily_energy
+    name: '${name_prefix}Daily Mains Energy'
+    id: Daily_Mains_Energy
+    power_id: Mains_Power
 
 # COMBINATION SENSORS from connected inverters
 
