@@ -46,6 +46,23 @@ web_server:
   local: true
   version: 3
 
+# BATTERY GAUGE PR#16778
+#- source: github://pr#16778
+external_components:
+  - source: github://esphome/esphome@e2ad991330f153b5a53c4e7ded1e25fbb8b46929
+    components: [battery_gauge]
+    refresh: 1h
+
+battery_gauge:
+  - chemistry: lead_acid_flooded #lifepo4
+    voltage_source: Battery_Voltage
+    current_source: Battery_Current
+    capacity: 500Ah
+    max_charge_voltage: 56V
+    #min_open_circuit_voltage: 42V
+#    efficiency: 4% # this is multiplicative with charge_acceptance()
+#    efficiency: 95%
+#    initial_state: 50%
 
 # LED BLINKING
 
@@ -430,7 +447,12 @@ sensor:
   #  id: _External
   #  remote_id:
 
-    
+
+  - platform: battery_gauge
+    name: "${name_prefix}Battery Level"
+    type: state_of_charge
+
+  
 # sensor:
 
   - platform: uptime
