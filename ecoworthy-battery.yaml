@@ -143,6 +143,10 @@ binary_sensor:
       device_id: ${bms_id}
 
 sensor:
+  - id: !extend ${bms_id}_remaining_charging_time
+    device_id: ${bms_id}
+  - id: !extend ${bms_id}_remaining_discharging_time
+    device_id: ${bms_id}
   - platform: jbd_bms_ble
     jbd_bms_ble_id: ${bms_id}
     cell_count:
