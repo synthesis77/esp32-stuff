@@ -5,14 +5,6 @@ defaults:
   device_id: ""
   mac_address: "00:00:00:00:00:00"
 
-packages:
-  ble_scanner:
-    url: https://github.com/synthesis77/esp32-stuff
-    ref: main
-    refresh: always
-    files:
-      - ble-scanner.yaml
-
 esphome:
   on_boot:
     - priority: 600

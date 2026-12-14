@@ -18,7 +18,7 @@ esp32:
 # Enable logging
 logger:
   level: VERBOSE # VERY_VERBOSE
-  initial_level: DEBUG
+  initial_level: ERROR
   baud_rate: 0
 
 select:
@@ -166,21 +166,35 @@ packages:
     url: https://github.com/synthesis77/esp32-stuff
     refresh: always
     files:
+      - path: ble-scanner.yaml
       - path: ecoworthy-battery.yaml
         vars:
           name: "Ecoworthy Rack"
           device_id: "Ecoworthy_Rack"
-          mac_address: !secret rack_mac_address
+          mac_address: !secret rack_mac_address # not needed
       
       - path: ecoworthy-battery.yaml
         vars:
           name: "Ecoworthy 12v_1"
           device_id: "Ecoworthy_12v_1"
-          mac_address: !secret eco12v_1_mac_address
+
+      - path: ecoworthy-battery.yaml
+        vars:
+          name: "Ecoworthy 12v_2"
+          device_id: "Ecoworthy_12v_2"
+
+      - path: ecoworthy-battery.yaml
+        vars:
+          name: "Ecoworthy 12v_3"
+          device_id: "Ecoworthy_12v_3"
+
+      - path: ecoworthy-battery.yaml
+        vars:
+          name: "Ecoworthy 12v_4"
+          device_id: "Ecoworthy_12v_4"
       
       - path: esp-debug.yaml
-      
-      - path: ble-scanner.yaml
+      #- path: esp-diagnostics.yaml
 
 
 # preferences
