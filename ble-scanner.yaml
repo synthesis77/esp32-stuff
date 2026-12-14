@@ -88,4 +88,17 @@ button:
       - lambda: |-
           id(discovered_ble_devices) = {"None"};
           id(unique_mac_list).publish_state("None");
+  - platform: template
+    name: "Scan for BLE Batteries"
+    on_press:
+      - script.execute: trigger_ble_scan_burst
+
+script:
+  - id: trigger_ble_scan_burst
+    mode: restart
+    then:
+      - esp32_ble_tracker.start_scan:
+          continuous: false
+      - delay: 15s
+      - esp32_ble_tracker.stop_scan:
 
