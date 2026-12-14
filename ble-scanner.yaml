@@ -12,6 +12,10 @@ globals:
     type: std::vector<std::string>
     restore_value: no
     initial_value: '{"None"}'
+  - id: ble_scan_active
+    type: bool
+    restore_value: no
+    initial_value: 'false'
 
 esp32_ble_tracker:
   scan_parameters:
@@ -52,10 +56,9 @@ esp32_ble_tracker:
           auto &list = id(discovered_ble_devices);
           bool updated = false;
 
-          // Update entry in-place if MAC already exists (refreshes RSSI and name)
+          // Update entry in-place if MAC already exists (refreshes RSSI and preserves/updates name)
           for (auto &item : list) {
             if (item.rfind(mac, 0) == 0) {
-              // Preserve previously resolved name if current packet didn't include one
               if (name.empty()) {
                 size_t open_paren = item.find(" (");
                 size_t close_paren = item.find(")");
@@ -84,12 +87,12 @@ esp32_ble_tracker:
             }
           }
 
-          // Publish comma-separated list to the UI text_sensor when changed
+          // Publish newline-separated list to the UI text_sensor when changed
           if (updated) {
             std::string joined;
             for (size_t i = 1; i < list.size(); i++) {  // Skip index 0 ("None")
               if (!joined.empty()) joined += "\n";
-              joined += list[i];
+              joined += "- " + list[i];
             }
             id(unique_mac_list).publish_state(joined.empty() ? "None" : joined);
           }
@@ -102,9 +105,11 @@ switch:
     optimistic: true
     restore_mode: ALWAYS_OFF
     turn_on_action:
+      - lambda: 'id(ble_scan_active) = true;'
       - esp32_ble_tracker.start_scan:
           continuous: true
     turn_off_action:
+      - lambda: 'id(ble_scan_active) = false;'
       - esp32_ble_tracker.stop_scan:
     device_id: BLE_Scanner
 
@@ -129,6 +134,13 @@ button:
       - lambda: |-
           id(discovered_ble_devices) = {"None"};
           id(unique_mac_list).publish_state("None");
+          id(ble_scan_active) = true;
+      - delay: 6s
+      - lambda: |-
+          if (!id(ble_scan_switch).state && !id(trigger_ble_scan_burst).is_running()) {
+            id(ble_scan_active) = false;
+          }
+
   - platform: template
     name: "Scan for BLE Batteries"
     icon: "mdi:bluetooth-search"
@@ -140,7 +152,12 @@ script:
   - id: trigger_ble_scan_burst
     mode: restart
     then:
+      - lambda: 'id(ble_scan_active) = true;'
       - esp32_ble_tracker.start_scan:
           continuous: false
       - delay: 15s
       - esp32_ble_tracker.stop_scan:
+      - lambda: |-
+          if (!id(ble_scan_switch).state) {
+            id(ble_scan_active) = false;
+          }
