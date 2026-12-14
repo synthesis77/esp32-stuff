@@ -7,42 +7,118 @@ esphome:
 
 
 # 1. Global variable to store the comma-separated list of unique MACs
+#globals:
+#  - id: seen_macs
+#    type: std::string
+#    restore_value: no
+#    initial_value: '""'
 globals:
-  - id: seen_macs
-    type: std::string
+  - id: discovered_ble_devices
+    type: std::vector<std::string>
     restore_value: no
-    initial_value: '""'
+    initial_value: '{"None"}'
 
+## initial version
+#
 # 2. Configure the BLE Tracker to wait for your UI toggle
+#esp32_ble_tracker:
+#  scan_parameters:
+#    continuous: false  # Prevents scanning automatically on boot
+#  on_ble_advertise:
+#    - then:
+#        - lambda: |-
+#            std::string mac = x.address_str();
+#            // Check if the MAC is already in our stored string
+#            if (id(seen_macs).find(mac) == std::string::npos) {
+#              if (!id(seen_macs).empty()) {
+#                id(seen_macs) += ", ";
+#              }
+#              id(seen_macs) += mac;
+#              // Publish the updated list to the UI text sensor
+#              id(unique_mac_list).publish_state(id(seen_macs));
+#            }
+#      # - lambda: |-
+#      #     const std::string name = x.get_name();
+#      #     if (name.rfind("xiaoxiang", 0) == 0) {
+#      #       ESP_LOGI("ble_adv", "New JBD-BMS found");
+#      #       ESP_LOGI("ble_adv", "  Name: %s", name.c_str());
+#      #       char addr_buf[MAC_ADDRESS_PRETTY_BUFFER_SIZE];
+#      #       ESP_LOGI("ble_adv", "  MAC address: %s", x.address_str_to(addr_buf));
+#      #       ESP_LOGD("ble_adv", "  Advertised service UUIDs:");
+#      #       char uuidstr[esphome::esp32_ble::UUID_STR_LEN];
+#      #       for (auto uuid : x.get_service_uuids()) {
+#      #         ESP_LOGD("ble_adv", "    - %s", uuid.to_str(uuidstr));
+#      #       }
+#      #     }
+
+
+## 2nd map version, but without fiter
+#
+#esp32_ble_tracker:
+#  scan_parameters:
+#    active: true
+#  on_ble_advertise:
+#    then:
+#      - lambda: |-
+#          std::string mac = x.address_str();
+#          std::string name = x.get_name();
+#          // Optional: filter to only JBD/Ecoworthy devices by service UUID (0xFF00) or name
+#          // if (name.empty()) return; 
+#
+#          std::string entry = name.empty() ? mac : (mac + " (" + name + ")");
+#          auto &list = id(discovered_ble_devices);
+#
+#          // Check if MAC is already in the list
+#          for (const auto &item : list) {
+#            if (item.rfind(mac, 0) == 0) return;
+#          }
+#
+#          // Cap list size to protect ESP32 RAM
+#          if (list.size() < 25) {
+#            list.push_back(entry);
+#          }
+
+## 3rd version (and 4th with interval and window)  (what's continuous vs active?)
+#
 esp32_ble_tracker:
   scan_parameters:
-    continuous: false  # Prevents scanning automatically on boot
+    active: true
+    interval: 320ms
+    window: 160ms
+    continuous: false  # Only scans when explicitly triggered
   on_ble_advertise:
-    - then:
-        - lambda: |-
-            std::string mac = x.address_str();
-            // Check if the MAC is already in our stored string
-            if (id(seen_macs).find(mac) == std::string::npos) {
-              if (!id(seen_macs).empty()) {
-                id(seen_macs) += ", ";
-              }
-              id(seen_macs) += mac;
-              // Publish the updated list to the UI text sensor
-              id(unique_mac_list).publish_state(id(seen_macs));
+    then:
+      - lambda: |-
+          // Only accept JBD / Ecoworthy BMS devices advertising service UUID 0xFF00
+          bool is_jbd_bms = false;
+          auto jbd_uuid = esp32_ble_tracker::ESPBTUUID::from_uint16(0xFF00);
+          for (const auto &uuid : x.get_service_uuids()) {
+            if (uuid == jbd_uuid) {
+              is_jbd_bms = true;
+              break;
             }
-      # - lambda: |-
-      #     const std::string name = x.get_name();
-      #     if (name.rfind("xiaoxiang", 0) == 0) {
-      #       ESP_LOGI("ble_adv", "New JBD-BMS found");
-      #       ESP_LOGI("ble_adv", "  Name: %s", name.c_str());
-      #       char addr_buf[MAC_ADDRESS_PRETTY_BUFFER_SIZE];
-      #       ESP_LOGI("ble_adv", "  MAC address: %s", x.address_str_to(addr_buf));
-      #       ESP_LOGD("ble_adv", "  Advertised service UUIDs:");
-      #       char uuidstr[esphome::esp32_ble::UUID_STR_LEN];
-      #       for (auto uuid : x.get_service_uuids()) {
-      #         ESP_LOGD("ble_adv", "    - %s", uuid.to_str(uuidstr));
-      #       }
-      #     }
+          }
+          if (!is_jbd_bms) return;
+
+          std::string mac = x.address_str();
+          std::string name = x.get_name();
+          std::string entry = name.empty() ? mac : (mac + " (" + name + ")");
+          auto &list = id(discovered_ble_devices);
+
+          // Update entry if MAC already exists (e.g., if active scan later resolves the name)
+          for (auto &item : list) {
+            if (item.rfind(mac, 0) == 0) {
+              if (!name.empty() && item.length() == 17) {
+                item = entry;
+              }
+              return;
+            }
+          }
+
+          if (list.size() < 25) {
+            list.push_back(entry);
+          }
+
 
 # 3. UI Toggle Switch to turn scanning on and off
 switch:
@@ -71,6 +147,7 @@ text_sensor:
 
 # 5. Optional UI Button to reset/clear the list
 button:
+# 1st version button
   - platform: template
     name: "Clear Discovered MACs"
     icon: "mdi:delete-sweep"
@@ -79,4 +156,65 @@ button:
       - lambda: |-
           id(seen_macs) = "";
           id(unique_mac_list).publish_state("None");
+#2nd+ version (map) button
+  - platform: template
+    name: "Clear Discovered BLE List"
+    on_press:
+      - lambda: |-
+          id(discovered_ble_devices) = {"None"};
 
+
+
+globals:
+  - id: discovered_ble_devices
+    type: std::vector<std::string>
+    restore_value: no
+    initial_value: '{"None"}'
+
+esp32_ble_tracker:
+  scan_parameters:
+    active: true
+    interval: 320ms
+    window: 160ms
+    continuous: false  # Only scans when explicitly triggered
+  on_ble_advertise:
+    then:
+      - lambda: |-
+          // Filter for JBD / Ecoworthy service UUID 0xFF00
+          bool is_jbd_bms = false;
+          auto jbd_uuid = esp32_ble_tracker::ESPBTUUID::from_uint16(0xFF00);
+          for (const auto &uuid : x.get_service_uuids()) {
+            if (uuid == jbd_uuid) {
+              is_jbd_bms = true;
+              break;
+            }
+          }
+          if (!is_jbd_bms) return;
+
+          std::string mac = x.address_str();
+          std::string name = x.get_name();
+          std::string entry = name.empty() ? mac : (mac + " (" + name + ")");
+          auto &list = id(discovered_ble_devices);
+
+          for (auto &item : list) {
+            if (item.rfind(mac, 0) == 0) {
+              if (!name.empty() && item.length() == 17) item = entry;
+              return;
+            }
+          }
+          if (list.size() < 25) list.push_back(entry);
+
+script:
+  - id: trigger_ble_scan_burst
+    mode: restart
+    then:
+      - esp32_ble_tracker.start_scan:
+          continuous: false
+      - delay: 15s
+      - esp32_ble_tracker.stop_scan:
+
+button:
+  - platform: template
+    name: "Scan for BLE Batteries"
+    on_press:
+      - script.execute: trigger_ble_scan_burst
