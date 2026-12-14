@@ -1,6 +1,11 @@
 esphome:
   name: inverter
   friendly_name: Inverter
+  devices: 
+    - id: Battery_Rack
+      name: "Ecoworthy 51.2v Cubix 100 Rack"
+    - id: Battery_String
+      name: "Ecoworthy 12.8v 280ah 4s String"
   
 preferences:
   flash_write_interval: 10min
@@ -157,6 +162,24 @@ packages:
       id_suffix: ${inverter2_suffix}
       name_suffix:  ${inverter2_name_suffix}
       subdevice_id: Inverter_A
+  remote_packages_this_id_means_nothing:
+    url: https://github.com/synthesis77/esp32-stuff
+    refresh: always
+    files:
+      - path: ecoworthy-battery.yaml
+        vars:
+          name: "Ecoworthy Rack"
+          device_id: "Ecoworthy_Rack"
+          mac_address: !secret rack_mac_address
+      
+      - path: ecoworthy-battery.yaml
+        vars:
+          name: "Ecoworthy 12v_1"
+          device_id: "Ecoworthy_12v_1"
+          mac_address: !secret eco12v_1_mac_address
+      - path: esp-debug.yaml
+
+
 
 
 # preferences
