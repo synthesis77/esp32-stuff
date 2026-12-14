@@ -1,18 +1,17 @@
-#
+defaults:
+  service_uuid: "0xFF00"  # Set to "" to disable UUID filtering and show all BLE devices
+
 esphome:
   devices:
     - id: BLE_Scanner
       name: "Bluetooth LE Scanner"
 
-
-
-# 1. Global variable to store the comma-separated list of unique MACs
+# 1. Global variable to store the list of unique MACs (with optional name and RSSI)
 globals:
   - id: discovered_ble_devices
     type: std::vector<std::string>
     restore_value: no
     initial_value: '{"None"}'
-
 
 esp32_ble_tracker:
   scan_parameters:
@@ -23,38 +22,79 @@ esp32_ble_tracker:
   on_ble_advertise:
     then:
       - lambda: |-
-          // Only accept JBD / Ecoworthy BMS devices advertising service UUID 0xFF00
-          bool is_jbd_bms = false;
-          auto jbd_uuid = esp32_ble_tracker::ESPBTUUID::from_uint16(0xFF00);
-          for (const auto &uuid : x.get_service_uuids()) {
-            if (uuid == jbd_uuid) {
-              is_jbd_bms = true;
-              break;
+          // Filter by configurable service UUID unless service_uuid is empty ("")
+          std::string filter_uuid_str = "${service_uuid}";
+          if (!filter_uuid_str.empty()) {
+            bool matched_uuid = false;
+            uint16_t uuid16 = (uint16_t) strtoul(filter_uuid_str.c_str(), nullptr, 16);
+            auto target_uuid = esp32_ble_tracker::ESPBTUUID::from_uint16(uuid16);
+            for (const auto &uuid : x.get_service_uuids()) {
+              if (uuid == target_uuid) {
+                matched_uuid = true;
+                break;
+              }
             }
+            if (!matched_uuid) return;
           }
-          if (!is_jbd_bms) return;
 
           std::string mac = x.address_str();
           std::string name = x.get_name();
-          std::string entry = name.empty() ? mac : (mac + " (" + name + ")");
-          auto &list = id(discovered_ble_devices);
+          int rssi = x.get_rssi();
 
-          // Update entry if MAC already exists (e.g., if active scan later resolves the name)
+          // Format: "AA:BB:CC:DD:EE:FF (Name) [-65 dBm]" or "AA:BB:CC:DD:EE:FF [-65 dBm]"
+          // Keeping MAC in the first 17 chars preserves compatibility with substr(0, 17)
+          std::string entry = mac;
+          if (!name.empty()) {
+            entry += " (" + name + ")";
+          }
+          entry += " [" + std::to_string(rssi) + " dBm]";
+
+          auto &list = id(discovered_ble_devices);
+          bool updated = false;
+
+          // Update entry in-place if MAC already exists (refreshes RSSI and name)
           for (auto &item : list) {
             if (item.rfind(mac, 0) == 0) {
-              if (!name.empty() && item.length() == 17) {
-                item = entry;
+              // Preserve previously resolved name if current packet didn't include one
+              if (name.empty()) {
+                size_t open_paren = item.find(" (");
+                size_t close_paren = item.find(")");
+                if (open_paren != std::string::npos && close_paren != std::string::npos && close_paren > open_paren) {
+                  std::string prev_name = item.substr(open_paren + 2, close_paren - (open_paren + 2));
+                  entry = mac + " (" + prev_name + ") [" + std::to_string(rssi) + " dBm]";
+                }
               }
-              return;
+              if (item != entry) {
+                item = entry;
+                updated = true;
+              }
+              break;
             }
           }
 
-          if (list.size() < 25) {
-            list.push_back(entry);
+          // Otherwise append new device
+          if (!updated) {
+            bool exists = false;
+            for (const auto &item : list) {
+              if (item.rfind(mac, 0) == 0) { exists = true; break; }
+            }
+            if (!exists && list.size() < 25) {
+              list.push_back(entry);
+              updated = true;
+            }
           }
 
+          // Publish comma-separated list to the UI text_sensor when changed
+          if (updated) {
+            std::string joined;
+            for (size_t i = 1; i < list.size(); i++) {  // Skip index 0 ("None")
+              if (!joined.empty()) joined += "\n";
+              joined += list[i];
+            }
+            id(unique_mac_list).publish_state(joined.empty() ? "None" : joined);
+          }
 
-# 3. UI Toggle Switch to turn scanning on and off
+# 3. UI Toggle Switch to turn continuous scanning on and off
 switch:
   - platform: template
     name: "BLE Scanning"
@@ -79,17 +119,20 @@ text_sensor:
     name: "BLE Devices Scanner"
     device_id: BLE_Scanner
 
-# 5. Optional UI Button to reset/clear the list
+# 5. UI Buttons to clear or burst-scan
 button:
   - platform: template
     name: "Clear Discovered BLE List"
     icon: "mdi:delete-sweep"
+    device_id: BLE_Scanner
     on_press:
       - lambda: |-
           id(discovered_ble_devices) = {"None"};
           id(unique_mac_list).publish_state("None");
   - platform: template
     name: "Scan for BLE Batteries"
+    icon: "mdi:bluetooth-search"
+    device_id: BLE_Scanner
     on_press:
       - script.execute: trigger_ble_scan_burst
 
@@ -101,4 +144,3 @@ script:
           continuous: false
       - delay: 15s
       - esp32_ble_tracker.stop_scan:
-
