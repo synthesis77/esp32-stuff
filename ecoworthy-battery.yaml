@@ -1,7 +1,7 @@
 defaults:
   device_id: ""
   name: ""
-  mac_address: ""
+  mac_address: "00:00:00:00:00:00"
   external_components_source: github://syssi/esphome-jbd-bms@main
 
 esphome:
@@ -12,22 +12,25 @@ esphome:
     - priority: 600
       then:
         - lambda: |-
-            // Keep unassigned slots disabled early in boot so 00:00:00:00:00:00 isn't scanned
-            id(${device_id}_client).set_enabled(false);
+            // Disable slot early in boot if neither YAML nor flash has a real MAC yet
+            std::string saved = id(${device_id}_saved_mac);
+            std::string yaml_mac = "${mac_address}";
+            if (saved.length() != 17 && (yaml_mac == "00:00:00:00:00:00" || yaml_mac.length() != 17)) {
+              id(${device_id}_client).set_enabled(false);
+            }
     - priority: -100
       then:
         - lambda: |-
-            // Use persisted flash MAC if set; otherwise fall back to optional YAML var mac_address
+            // Seed flash global from YAML mac_address on first boot if flash is empty
             std::string target_mac = id(${device_id}_saved_mac);
-            if (target_mac.length() != 17) {
-              std::string default_mac = "${mac_address}";
-              if (default_mac.length() == 17) {
-                target_mac = default_mac;
-                id(${device_id}_saved_mac) = target_mac;
-              }
+            std::string yaml_mac = "${mac_address}";
+            if (target_mac.length() != 17 && yaml_mac.length() == 17 && yaml_mac != "00:00:00:00:00:00") {
+              target_mac = yaml_mac;
+              id(${device_id}_saved_mac) = target_mac;
             }
 
-            if (target_mac.length() == 17) {
+            // Apply saved flash MAC (covers both YAML-seeded and UI-selected MACs)
+            if (target_mac.length() == 17 && target_mac != "00:00:00:00:00:00") {
               uint64_t mac_val = 0;
               unsigned int b[6];
               if (sscanf(target_mac.c_str(), "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
@@ -38,7 +41,7 @@ esphome:
             }
         - if:
             condition:
-              lambda: 'return id(${device_id}_saved_mac).length() == 17;'
+              lambda: 'return id(${device_id}_saved_mac).length() == 17 && id(${device_id}_saved_mac) != "00:00:00:00:00:00";'
             then:
               - script.execute: trigger_ble_scan_burst
 
@@ -98,7 +101,7 @@ globals:
 
 ble_client:
   - id: ${device_id}_client
-    mac_address: "00:00:00:00:00:00"
+    mac_address: ${mac_address}
     auto_connect: true
     on_connect:
       then:
@@ -140,6 +143,39 @@ button:
     clear_alarm:
       name: "clear alarm"
       device_id: ${device_id}
+  - platform: template
+    id: ${device_id}_reset_mac_btn
+    name: "Reset BLE MAC to Default"
+    device_id: ${device_id}
+    icon: "mdi:bluetooth-settings"
+    on_press:
+      - lambda: |-
+          std::string default_mac = "${mac_address}";
+          id(${device_id}_connected) = false;
+          id(${device_id}_client).disconnect();
+
+          // If YAML default is unassigned (00:00:00:00:00:00), disable the slot
+          if (default_mac.length() != 17 || default_mac == "00:00:00:00:00:00") {
+            id(${device_id}_saved_mac) = "00:00:00:00:00:00";
+            id(${device_id}_client).set_enabled(false);
+            id(${device_id}_mac_select).publish_state("None");
+            return;
+          }
+
+          // Otherwise restore the YAML default MAC into flash and reconnect
+          id(${device_id}_saved_mac) = default_mac;
+          uint64_t mac_val = 0;
+          unsigned int b[6];
+          if (sscanf(default_mac.c_str(), "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
+            for (int i = 0; i < 6; i++) mac_val = (mac_val << 8) | b[i];
+            id(${device_id}_client).set_address(mac_val);
+            id(${device_id}_client).set_enabled(true);
+          }
+      - if:
+          condition:
+            lambda: 'return id(${device_id}_saved_mac).length() == 17 && id(${device_id}_saved_mac) != "00:00:00:00:00:00";'
+          then:
+            - script.execute: trigger_ble_scan_burst
 
 binary_sensor:
   - platform: jbd_bms_ble
@@ -452,7 +488,7 @@ select:
     on_value:
       - lambda: |-
           if (x == "None" || x.length() < 17) {
-            id(${device_id}_saved_mac) = "";
+            id(${device_id}_saved_mac) = "00:00:00:00:00:00";
             id(${device_id}_connected) = false;
             id(${device_id}_client).set_enabled(false);
             id(${device_id}_client).disconnect();
@@ -522,7 +558,7 @@ interval:
           std::vector<std::string> opts = list;
           std::string matched_option = "None";
 
-          if (saved.length() == 17) {
+          if (saved.length() == 17 && saved != "00:00:00:00:00:00") {
             bool found = false;
             for (const auto &item : opts) {
               if (item.rfind(saved, 0) == 0) {
