@@ -1,0 +1,82 @@
+#
+esphome:
+  devices:
+    - id: BLE_Scanner
+      name: "Bluetooth LE Scanner"
+
+
+
+# 1. Global variable to store the comma-separated list of unique MACs
+globals:
+  - id: seen_macs
+    type: std::string
+    restore_value: no
+    initial_value: '""'
+
+# 2. Configure the BLE Tracker to wait for your UI toggle
+esp32_ble_tracker:
+  scan_parameters:
+    continuous: false  # Prevents scanning automatically on boot
+  on_ble_advertise:
+    - then:
+        - lambda: |-
+            std::string mac = x.address_str();
+            // Check if the MAC is already in our stored string
+            if (id(seen_macs).find(mac) == std::string::npos) {
+              if (!id(seen_macs).empty()) {
+                id(seen_macs) += ", ";
+              }
+              id(seen_macs) += mac;
+              // Publish the updated list to the UI text sensor
+              id(unique_mac_list).publish_state(id(seen_macs));
+            }
+      # - lambda: |-
+      #     const std::string name = x.get_name();
+      #     if (name.rfind("xiaoxiang", 0) == 0) {
+      #       ESP_LOGI("ble_adv", "New JBD-BMS found");
+      #       ESP_LOGI("ble_adv", "  Name: %s", name.c_str());
+      #       char addr_buf[MAC_ADDRESS_PRETTY_BUFFER_SIZE];
+      #       ESP_LOGI("ble_adv", "  MAC address: %s", x.address_str_to(addr_buf));
+      #       ESP_LOGD("ble_adv", "  Advertised service UUIDs:");
+      #       char uuidstr[esphome::esp32_ble::UUID_STR_LEN];
+      #       for (auto uuid : x.get_service_uuids()) {
+      #         ESP_LOGD("ble_adv", "    - %s", uuid.to_str(uuidstr));
+      #       }
+      #     }
+
+# 3. UI Toggle Switch to turn scanning on and off
+switch:
+  - platform: template
+    name: "BLE Scanning"
+    id: ble_scan_switch
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    turn_on_action:
+      - esp32_ble_tracker.start_scan:
+          continuous: true
+    turn_off_action:
+      - esp32_ble_tracker.stop_scan:
+    device_id: BLE_Scanner
+
+# 4. Text Sensor to display the captured MAC addresses in the UI
+text_sensor:
+  - platform: template
+    name: "Discovered BLE MACs"
+    id: unique_mac_list
+    icon: "mdi:bluetooth-connect"
+    device_id: BLE_Scanner
+  - platform: ble_scanner
+    name: "BLE Devices Scanner"
+    device_id: BLE_Scanner
+
+# 5. Optional UI Button to reset/clear the list
+button:
+  - platform: template
+    name: "Clear Discovered MACs"
+    icon: "mdi:delete-sweep"
+    device_id: BLE_Scanner
+    on_press:
+      - lambda: |-
+          id(seen_macs) = "";
+          id(unique_mac_list).publish_state("None");
+

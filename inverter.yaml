@@ -177,9 +177,10 @@ packages:
           name: "Ecoworthy 12v_1"
           device_id: "Ecoworthy_12v_1"
           mac_address: !secret eco12v_1_mac_address
+      
       - path: esp-debug.yaml
-
-
+      
+      - path: ble-scanner.yaml
 
 
 # preferences
