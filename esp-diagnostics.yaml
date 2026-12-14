@@ -1,0 +1,133 @@
+#
+# https://share.google/aimode/H0k2giPjsSZIzbdFI
+#
+# packages:
+#  diagnostics: !include esp-diagnostics.yaml
+#
+
+esphome:
+  includes:
+    - .esphome/packages/diagnostics/esp-diagnostics-helpers.h
+    #- esp-diagnostics-helper.h
+  on_boot:
+    priority: 600
+    then:
+      - lambda: |-
+          diag_init();
+
+esp32:
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_LWIP_STATS: "y"
+      CONFIG_LWIP_LINK_STATS: "y"
+      CONFIG_LWIP_UDP_STATS: "y"
+      CONFIG_LWIP_TCP_STATS: "y"
+
+# Enables periodic loop time & per-component wall-time logs
+runtime_stats:
+  log_interval: 30s
+
+# Targeted debug logging for BT & Wi-Fi coexistence without flooding UART
+logger:
+  logs:
+    esp32_ble_tracker: INFO
+    ble_client: DEBUG
+    bluetooth_proxy: DEBUG
+    wifi: INFO
+    api: INFO
+
+sensor:
+  # --- True FreeRTOS CPU Load (Per Core) ---
+  - platform: template
+    name: "CPU Core 0 Load"
+    id: diag_cpu0
+    unit_of_measurement: "%"
+    accuracy_decimals: 1
+    icon: "mdi:cpu-32-bit"
+    update_interval: 5s
+    lambda: |-
+      return diag_get_cpu_load(0);
+
+  - platform: template
+    name: "CPU Core 1 Load"
+    id: diag_cpu1
+    unit_of_measurement: "%"
+    accuracy_decimals: 1
+    icon: "mdi:cpu-32-bit"
+    update_interval: 5s
+    lambda: |-
+      return diag_get_cpu_load(1);
+
+  # --- HA API State Updates / Sec (measures sensor/binary/text publishes sent to HA) ---
+  - platform: template
+    name: "HA API Updates Rate"
+    id: diag_api_rate
+    unit_of_measurement: "updates/s"
+    accuracy_decimals: 1
+    icon: "mdi:home-assistant"
+    update_interval: 5s
+    lambda: |-
+      return diag_get_api_rate();
+
+  # --- Wi-Fi / lwIP Packet & Drop Rates ---
+  - platform: template
+    name: "Net RX Packet Rate"
+    unit_of_measurement: "pkt/s"
+    accuracy_decimals: 1
+    icon: "mdi:download-network"
+    update_interval: 5s
+    lambda: |-
+      return diag_get_lwip_rx_rate();
+
+  - platform: template
+    name: "Net TX Packet Rate"
+    unit_of_measurement: "pkt/s"
+    accuracy_decimals: 1
+    icon: "mdi:upload-network"
+    update_interval: 5s
+    lambda: |-
+      return diag_get_lwip_tx_rate();
+
+  - platform: template
+    name: "UDP RX Packet Rate"
+    unit_of_measurement: "pkt/s"
+    accuracy_decimals: 1
+    icon: "mdi:ip-network"
+    update_interval: 5s
+    lambda: |-
+      return diag_get_udp_rx_rate();
+
+  - platform: template
+    name: "Net Dropped Packets Total"
+    unit_of_measurement: "pkts"
+    accuracy_decimals: 0
+    icon: "mdi:packet"
+    update_interval: 10s
+    lambda: |-
+      return (float)(lwip_stats.link.drop + lwip_stats.udp.drop);
+
+  # --- BLE Event / Notification Counter ---
+  # Call `diag_ble_event();` inside your ble_client on_notify / on_value lambdas to track BLE msg/s
+  - platform: template
+    name: "BLE Events Rate"
+    unit_of_measurement: "msg/s"
+    accuracy_decimals: 1
+    icon: "mdi:bluetooth-transfer"
+    update_interval: 5s
+    lambda: |-
+      return diag_get_ble_rate();
+
+  # --- Built-in ESPHome Debug Metrics ---
+  - platform: debug
+    free:
+      name: "Heap Free"
+    block:
+      name: "Heap Max Block"
+    loop_time:
+      name: "Main Loop Max Time"
+    cpu_frequency:
+      name: "CPU Frequency"
+
+debug:
+  update_interval: 5s
