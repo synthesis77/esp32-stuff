@@ -1,7 +1,4 @@
-
 defaults:
-#  name: jbd-bms-ble
-#  device_description: "Monitor and control a Xiaoxiang Battery Management System (JBD-BMS) via BLE"
   device_id: ""
   name: ""
   mac_address: ""
@@ -11,12 +8,52 @@ esphome:
   devices:
     - id: ${device_id}
       name: ${name}
+  on_boot:
+    - priority: 600
+      then:
+        - lambda: |-
+            // Keep unassigned slots disabled early in boot so 00:00:00:00:00:00 isn't scanned
+            id(${device_id}_client).set_enabled(false);
+    - priority: -100
+      then:
+        - lambda: |-
+            // Use persisted flash MAC if set; otherwise fall back to optional YAML var mac_address
+            std::string target_mac = id(${device_id}_saved_mac);
+            if (target_mac.length() != 17) {
+              std::string default_mac = "${mac_address}";
+              if (default_mac.length() == 17) {
+                target_mac = default_mac;
+                id(${device_id}_saved_mac) = target_mac;
+              }
+            }
+
+            if (target_mac.length() == 17) {
+              uint64_t mac_val = 0;
+              unsigned int b[6];
+              if (sscanf(target_mac.c_str(), "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
+                for (int i = 0; i < 6; i++) mac_val = (mac_val << 8) | b[i];
+                id(${device_id}_client).set_address(mac_val);
+                id(${device_id}_client).set_enabled(true);
+              }
+            }
+        - if:
+            condition:
+              lambda: 'return id(${device_id}_saved_mac).length() == 17;'
+            then:
+              - script.execute: trigger_ble_scan_burst
 
 external_components:
   - source: ${external_components_source}
     refresh: 0s
 
 packages:
+  ble_scanner:
+    url: https://github.com/synthesis77/esp32-stuff
+    ref: main
+    refresh: always
+    files:
+      - ble-scanner.yaml
+
   # Individual time estimation packages from remote repository
   remaining_charging_time:
     url: https://github.com/syssi/esphome-jbd-bms
@@ -48,13 +85,33 @@ ota:
 esp32_ble:
   max_connections: 6
 
-esp32_ble_tracker:
-  scan_parameters:
-    active: false
+globals:
+  - id: ${device_id}_saved_mac
+    type: std::string
+    restore_value: true
+    initial_value: '""'
+
+  - id: ${device_id}_connected
+    type: bool
+    restore_value: false
+    initial_value: 'false'
 
 ble_client:
   - id: ${device_id}_client
-    mac_address: ${mac_address}
+    mac_address: "00:00:00:00:00:00"
+    auto_connect: true
+    on_connect:
+      then:
+        - lambda: 'id(${device_id}_connected) = true;'
+    on_disconnect:
+      then:
+        - lambda: 'id(${device_id}_connected) = false;'
+        - if:
+            condition:
+              lambda: 'return id(${device_id}_saved_mac).length() == 17;'
+            then:
+              - delay: 3s
+              - script.execute: trigger_ble_scan_burst
 
 jbd_bms_ble:
   - id: ${device_id}_bms
@@ -384,6 +441,45 @@ select:
       optionsmap:
         0xAA: "Error Counts"
 
+  - platform: template
+    id: ${device_id}_mac_select
+    name: "BLE MAC Address"
+    device_id: ${device_id}
+    icon: "mdi:bluetooth-connect"
+    optimistic: true
+    options:
+      - "None"
+    on_value:
+      - lambda: |-
+          if (x == "None" || x.length() < 17) {
+            id(${device_id}_saved_mac) = "";
+            id(${device_id}_connected) = false;
+            id(${device_id}_client).set_enabled(false);
+            id(${device_id}_client).disconnect();
+            return;
+          }
+
+          std::string mac = x.substr(0, 17);
+          if (mac == id(${device_id}_saved_mac) && id(${device_id}_connected)) {
+            return;
+          }
+
+          id(${device_id}_saved_mac) = mac;
+          uint64_t mac_val = 0;
+          unsigned int b[6];
+          if (sscanf(mac.c_str(), "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
+            for (int i = 0; i < 6; i++) mac_val = (mac_val << 8) | b[i];
+            id(${device_id}_connected) = false;
+            id(${device_id}_client).disconnect();
+            id(${device_id}_client).set_address(mac_val);
+            id(${device_id}_client).set_enabled(true);
+          }
+      - if:
+          condition:
+            lambda: 'return id(${device_id}_saved_mac).length() == 17;'
+          then:
+            - script.execute: trigger_ble_scan_burst
+
 switch:
   - platform: ble_client
     ble_client_id: ${device_id}_client
@@ -415,6 +511,47 @@ text_sensor:
     balancing_cells:
       name: "balancing cells"
       device_id: ${device_id}
+
+interval:
+  # Sync dropdown options with discovered BLE list and restore saved selection display
+  - interval: 5s
+    then:
+      - lambda: |-
+          auto &list = id(discovered_ble_devices);
+          std::string saved = id(${device_id}_saved_mac);
+          std::vector<std::string> opts = list;
+          std::string matched_option = "None";
+
+          if (saved.length() == 17) {
+            bool found = false;
+            for (const auto &item : opts) {
+              if (item.rfind(saved, 0) == 0) {
+                found = true;
+                matched_option = item;
+                break;
+              }
+            }
+            if (!found) {
+              matched_option = saved + " (Saved)";
+              opts.push_back(matched_option);
+            }
+          }
+
+          if (id(${device_id}_mac_select).traits.get_options() != opts) {
+            id(${device_id}_mac_select).traits.set_options(opts);
+            id(${device_id}_mac_select).publish_state(matched_option);
+          } else if (id(${device_id}_mac_select).current_option() != matched_option) {
+            id(${device_id}_mac_select).publish_state(matched_option);
+          }
+
+  # Watchdog: if a slot has a saved MAC but is disconnected, trigger a scan burst every 2 minutes
+  - interval: 2min
+    then:
+      - if:
+          condition:
+            lambda: 'return id(${device_id}_saved_mac).length() == 17 && !id(${device_id}_connected);'
+          then:
+            - script.execute: trigger_ble_scan_burst
 
 # Uncomment this section if you want to update the error count sensors periodically
 #
