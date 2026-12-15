@@ -3,6 +3,13 @@ defaults:
   name: ""
   mac_address: "00:00:00:00:00:00"
   external_components_source: github://syssi/esphome-jbd-bms@main
+  name_prefix: "⭐️ "
+  cell_prefix: "🔋 "
+  chart_prefix: "📊 "
+  warning_prefix: "⚠️ "
+  status_prefix: "✅ "
+  config_prefix: "⚙️ "
+  wrench_prefix: "🛠️ "
 
 esphome:
   devices:
@@ -32,7 +39,7 @@ packages:
       - path: packages/remaining_charging_time.yaml
         vars:
           sensor_id: ${device_id}_remaining_charging_time
-          sensor_name: "remaining charging time"
+          sensor_name: "${name_prefix}Remaining Charging Time"
           current_sensor_id: ${device_id}_average_current
           capacity_remaining_id: ${device_id}_capacity_remaining
           nominal_capacity_id: ${device_id}_nominal_capacity
@@ -42,7 +49,7 @@ packages:
       - path: packages/remaining_discharging_time.yaml
         vars:
           sensor_id: ${device_id}_remaining_discharging_time
-          sensor_name: "remaining discharging time"
+          sensor_name: "${name_prefix}Remaining Discharging Time"
           current_sensor_id: ${device_id}_average_current
           capacity_remaining_id: ${device_id}_capacity_remaining
 
@@ -70,77 +77,95 @@ button:
   - platform: jbd_bms_ble
     jbd_bms_ble_id: ${device_id}_bms
     retrieve_hardware_version:
-      name: "retrieve hardware version"
+      name: "Retrieve Hardware Version"
       device_id: ${device_id}
+      entity_category: diagnostic
     retrieve_error_counts:
-      name: "retrieve error counts"
+      name: "${warning_prefix}${warning_prefix}Retrieve Error Counts"
       device_id: ${device_id}
+      entity_category: diagnostic
     force_soc_reset:
-      name: "force soc reset"
+      name: "Force SOC Reset"
       device_id: ${device_id}
+      entity_category: diagnostic #config
     automatic_balancing:
-      name: "automatic balancing"
+      name: "Automatic Balancing"
       device_id: ${device_id}
+      entity_category: diagnostic #config
     clear_alarm:
-      name: "clear alarm"
+      name: "Clear Alarm"
       device_id: ${device_id}
+      entity_category: diagnostic #config
 
 binary_sensor:
   - platform: jbd_bms_ble
     jbd_bms_ble_id: ${device_id}_bms
     balancing:
-      name: "balancing"
+      name: "${status_prefix}Balancing"
       device_id: ${device_id}
     charging:
-      name: "charging"
+      name: "${status_prefix}Charging"
       device_id: ${device_id}
     discharging:
-      name: "discharging"
+      name: "${status_prefix}Discharging"
       device_id: ${device_id}
     heating:
-      name: "heating"
+      name: "${status_prefix}Heating"
       device_id: ${device_id}
     online_status:
-      name: "online status"
+      name: "${status_prefix}Online Status"
       device_id: ${device_id}
     cell_overvoltage_protection:
-      name: "cell overvoltage protection"
+      name: "${warning_prefix}Cell Overvoltage Protection"
+      entity_category: diagnostic
       device_id: ${device_id}
     cell_undervoltage_protection:
-      name: "cell undervoltage protection"
+      name: "${warning_prefix}Cell Undervoltage Protection"
+      entity_category: diagnostic
       device_id: ${device_id}
     pack_overvoltage_protection:
-      name: "pack overvoltage protection"
+      name: "${warning_prefix}Pack Overvoltage Protection"
+      entity_category: diagnostic
       device_id: ${device_id}
     pack_undervoltage_protection:
-      name: "pack undervoltage protection"
+      name: "${warning_prefix}Pack Undervoltage Protection"
+      entity_category: diagnostic
       device_id: ${device_id}
     charge_overtemperature_protection:
-      name: "charge overtemperature protection"
+      name: "${warning_prefix}Charge Overtemperature Protection"
+      entity_category: diagnostic
       device_id: ${device_id}
     charge_undertemperature_protection:
-      name: "charge undertemperature protection"
+      name: "${warning_prefix}Charge Undertemperature Protection"
+      entity_category: diagnostic
       device_id: ${device_id}
     discharge_overtemperature_protection:
-      name: "discharge overtemperature protection"
+      name: "${warning_prefix}Discharge Overtemperature Protection"
+      entity_category: diagnostic
       device_id: ${device_id}
     discharge_undertemperature_protection:
-      name: "discharge undertemperature protection"
+      name: "${warning_prefix}Discharge Undertemperature Protection"
+      entity_category: diagnostic
       device_id: ${device_id}
     charge_overcurrent_protection:
-      name: "charge overcurrent protection"
+      name: "${warning_prefix}Charge Overcurrent Protection"
+      entity_category: diagnostic
       device_id: ${device_id}
     discharge_overcurrent_protection:
-      name: "discharge overcurrent protection"
+      name: "${warning_prefix}Discharge Overcurrent Protection"
+      entity_category: diagnostic
       device_id: ${device_id}
     short_circuit_protection:
-      name: "short circuit protection"
+      name: "${warning_prefix}Short Circuit Protection"
+      entity_category: diagnostic
       device_id: ${device_id}
     ic_frontend_error:
-      name: "ic frontend error"
+      name: "${warning_prefix}IC Frontend Error"
+      entity_category: diagnostic
       device_id: ${device_id}
     mosfet_software_lock:
-      name: "mosfet software lock"
+      name: "${warning_prefix}MOSFET Software Lock"
+      entity_category: diagnostic
       device_id: ${device_id}
 
 sensor:
@@ -151,217 +176,234 @@ sensor:
   - platform: jbd_bms_ble
     jbd_bms_ble_id: ${device_id}_bms
     cell_count:
-      name: "battery strings"
+      name: "Cell Count"
+      entity_category: diagnostic #config
       device_id: ${device_id}
     current:
-      name: "current"
+      name: '${name_prefix}Current'
       device_id: ${device_id}
       id: ${device_id}_current
     power:
-      name: "power"
+      name: '${name_prefix}Power'
       device_id: ${device_id}
     charging_power:
-      name: "charging power"
+      name: "Charging Power"
       device_id: ${device_id}
     discharging_power:
-      name: "discharging power"
+      name: "Discharging Power"
       device_id: ${device_id}
     state_of_charge:
-      name: "state of charge"
+      name: '${name_prefix}State of Charge'
       device_id: ${device_id}
     nominal_capacity:
-      name: "nominal capacity"
+      name: "Nominal Capacity"
       device_id: ${device_id}
       id: ${device_id}_nominal_capacity
     charging_cycles:
-      name: "charging cycles"
+      name: "Charging Cycles"
+      entity_category: diagnostic
       device_id: ${device_id}
     capacity_remaining:
-      name: "capacity remaining"
+      name: "${name_prefix}Capacity Remaining"
       id: ${device_id}_capacity_remaining
       device_id: ${device_id}
     battery_cycle_capacity:
-      name: "battery cycle capacity"
+      name: "Battery Cycle Capacity"
+      entity_category: diagnostic
+      disabled_by_default: true
       device_id: ${device_id}
     total_voltage:
-      name: "total voltage"
+      name: "${name_prefix}Voltage"
       device_id: ${device_id}
     average_cell_voltage:
-      name: "average cell voltage"
+      name: "${cell_prefix}Average Cell Voltage"
       device_id: ${device_id}
     delta_cell_voltage:
-      name: "delta cell voltage"
+      name: "${cell_prefix}Delta Cell Voltage"
       device_id: ${device_id}
     min_cell_voltage:
-      name: "min cell voltage"
+      name: "${cell_prefix}Min Cell Voltage"
       device_id: ${device_id}
     max_cell_voltage:
-      name: "max cell voltage"
+      name: "${cell_prefix}Max Cell Voltage"
       device_id: ${device_id}
     min_voltage_cell:
-      name: "min voltage cell"
+      name: "${cell_prefix}Min Voltage Cell"
       device_id: ${device_id}
     max_voltage_cell:
-      name: "max voltage cell"
+      name: "${cell_prefix}Max Voltage Cell"
       device_id: ${device_id}
     temperature_1:
-      name: "temperature 1"
+      name: "Temperature 1"
       device_id: ${device_id}
     temperature_2:
-      name: "temperature 2"
+      name: "Temperature 2"
       device_id: ${device_id}
     temperature_3:
-      name: "temperature 3"
+      name: "Temperature 3"
       device_id: ${device_id}
     temperature_4:
-      name: "temperature 4"
+      name: "Temperature 4"
       device_id: ${device_id}
     temperature_5:
-      name: "temperature 5"
+      name: "Temperature 5"
       device_id: ${device_id}
     temperature_6:
-      name: "temperature 6"
+      name: "Temperature 6"
       device_id: ${device_id}
     cell_voltage_1:
-      name: "cell voltage 1"
+      name: "${cell_prefix}Cell Voltage 1"
       device_id: ${device_id}
     cell_voltage_2:
-      name: "cell voltage 2"
+      name: "${cell_prefix}Cell Voltage 2"
       device_id: ${device_id}
     cell_voltage_3:
-      name: "cell voltage 3"
+      name: "${cell_prefix}Cell Voltage 3"
       device_id: ${device_id}
     cell_voltage_4:
-      name: "cell voltage 4"
+      name: "${cell_prefix}Cell Voltage 4"
       device_id: ${device_id}
     cell_voltage_5:
-      name: "cell voltage 5"
+      name: "${cell_prefix}Cell Voltage 5"
       device_id: ${device_id}
     cell_voltage_6:
-      name: "cell voltage 6"
+      name: "${cell_prefix}Cell Voltage 6"
       device_id: ${device_id}
     cell_voltage_7:
-      name: "cell voltage 7"
+      name: "${cell_prefix}Cell Voltage 7"
       device_id: ${device_id}
     cell_voltage_8:
-      name: "cell voltage 8"
+      name: "${cell_prefix}Cell Voltage 8"
       device_id: ${device_id}
     cell_voltage_9:
-      name: "cell voltage 9"
+      name: "${cell_prefix}Cell Voltage 9"
       device_id: ${device_id}
     cell_voltage_10:
-      name: "cell voltage 10"
+      name: "${cell_prefix}Cell Voltage 10"
       device_id: ${device_id}
     cell_voltage_11:
-      name: "cell voltage 11"
+      name: "${cell_prefix}Cell Voltage 11"
       device_id: ${device_id}
     cell_voltage_12:
-      name: "cell voltage 12"
+      name: "${cell_prefix}Cell Voltage 12"
       device_id: ${device_id}
     cell_voltage_13:
-      name: "cell voltage 13"
+      name: "${cell_prefix}Cell Voltage 13"
       device_id: ${device_id}
     cell_voltage_14:
-      name: "cell voltage 14"
+      name: "${cell_prefix}Cell Voltage 14"
       device_id: ${device_id}
     cell_voltage_15:
-      name: "cell voltage 15"
+      name: "${cell_prefix}Cell Voltage 15"
       device_id: ${device_id}
     cell_voltage_16:
-      name: "cell voltage 16"
+      name: "${cell_prefix}Cell Voltage 16"
       device_id: ${device_id}
-    cell_voltage_17:
-      name: "cell voltage 17"
-      device_id: ${device_id}
-    cell_voltage_18:
-      name: "cell voltage 18"
-      device_id: ${device_id}
-    cell_voltage_19:
-      name: "cell voltage 19"
-      device_id: ${device_id}
-    cell_voltage_20:
-      name: "cell voltage 20"
-      device_id: ${device_id}
-    cell_voltage_21:
-      name: "cell voltage 21"
-      device_id: ${device_id}
-    cell_voltage_22:
-      name: "cell voltage 22"
-      device_id: ${device_id}
-    cell_voltage_23:
-      name: "cell voltage 23"
-      device_id: ${device_id}
-    cell_voltage_24:
-      name: "cell voltage 24"
-      device_id: ${device_id}
-    cell_voltage_25:
-      name: "cell voltage 25"
-      device_id: ${device_id}
-    cell_voltage_26:
-      name: "cell voltage 26"
-      device_id: ${device_id}
-    cell_voltage_27:
-      name: "cell voltage 27"
-      device_id: ${device_id}
-    cell_voltage_28:
-      name: "cell voltage 28"
-      device_id: ${device_id}
-    cell_voltage_29:
-      name: "cell voltage 29"
-      device_id: ${device_id}
-    cell_voltage_30:
-      name: "cell voltage 30"
-      device_id: ${device_id}
-    cell_voltage_31:
-      name: "cell voltage 31"
-      device_id: ${device_id}
-    cell_voltage_32:
-      name: "cell voltage 32"
-      device_id: ${device_id}
+#    cell_voltage_17:
+#      name: "${cell_prefix}Cell Voltage 17"
+#      device_id: ${device_id}
+#    cell_voltage_18:
+#      name: "${cell_prefix}Cell Voltage 18"
+#      device_id: ${device_id}
+#    cell_voltage_19:
+#      name: "${cell_prefix}Cell Voltage 19"
+#      device_id: ${device_id}
+#    cell_voltage_20:
+#      name: "${cell_prefix}Cell Voltage 20"
+#      device_id: ${device_id}
+#    cell_voltage_21:
+#      name: "${cell_prefix}Cell Voltage 21"
+#      device_id: ${device_id}
+#    cell_voltage_22:
+#      name: "${cell_prefix}Cell Voltage 22"
+#      device_id: ${device_id}
+#    cell_voltage_23:
+#      name: "${cell_prefix}Cell Voltage 23"
+#      device_id: ${device_id}
+#    cell_voltage_24:
+#      name: "${cell_prefix}Cell Voltage 24"
+#      device_id: ${device_id}
+#    cell_voltage_25:
+#      name: "${cell_prefix}Cell Voltage 25"
+#      device_id: ${device_id}
+#    cell_voltage_26:
+#      name: "${cell_prefix}Cell Voltage 26"
+#      device_id: ${device_id}
+#    cell_voltage_27:
+#      name: "${cell_prefix}Cell Voltage 27"
+#      device_id: ${device_id}
+#    cell_voltage_28:
+#      name: "${cell_prefix}Cell Voltage 28"
+#      device_id: ${device_id}
+#    cell_voltage_29:
+#      name: "${cell_prefix}Cell Voltage 29"
+#      device_id: ${device_id}
+#    cell_voltage_30:
+#      name: "${cell_prefix}Cell Voltage 30"
+#      device_id: ${device_id}
+#    cell_voltage_31:
+#      name: "${cell_prefix}Cell Voltage 31"
+#      device_id: ${device_id}
+#    cell_voltage_32:
+#      name: "${cell_prefix}Cell Voltage 32"
+#      device_id: ${device_id}
+    
     operation_status_bitmask:
-      name: "operation status bitmask"
+      name: "Operation Status Bitmask"
       device_id: ${device_id}
     errors_bitmask:
-      name: "errors bitmask"
+      name: "${warning_prefix}Errors Bitmask"
       device_id: ${device_id}
     balancer_status_bitmask:
-      name: "balancer status bitmask"
+      name: "${cell_prefix}Balancer Status Bitmask"
       device_id: ${device_id}
     software_version:
-      name: "software version"
+      name: "Software Version"
       device_id: ${device_id}
+      
     short_circuit_error_count:
-      name: "short circuit error count"
+      name: "${warning_prefix}Short Circuit Error Count"
+      entity_category: diagnostic
       device_id: ${device_id}
     charge_overcurrent_error_count:
-      name: "charge overcurrent error count"
+      name: "${warning_prefix}Charge Overcurrent Error Count"
+      entity_category: diagnostic
       device_id: ${device_id}
     discharge_overcurrent_error_count:
-      name: "discharge overcurrent error count"
+      name: "${warning_prefix}Discharge Overcurrent Error Count"
+      entity_category: diagnostic
       device_id: ${device_id}
     cell_overvoltage_error_count:
-      name: "cell overvoltage error count"
+      name: "${warning_prefix}Cell Overvoltage Error Count"
+      entity_category: diagnostic
       device_id: ${device_id}
     cell_undervoltage_error_count:
-      name: "cell undervoltage error count"
+      name: "${warning_prefix}Cell Undervoltage Error Count"
+      entity_category: diagnostic
       device_id: ${device_id}
     charge_overtemperature_error_count:
-      name: "charge overtemperature error count"
+      name: "${warning_prefix}Charge Overtemperature Error Count"
+      entity_category: diagnostic
       device_id: ${device_id}
     charge_undertemperature_error_count:
-      name: "charge undertemperature error count"
+      name: "${warning_prefix}Charge Undertemperature Error Count"
+      entity_category: diagnostic
       device_id: ${device_id}
     discharge_overtemperature_error_count:
-      name: "discharge overtemperature error count"
+      name: "${warning_prefix}Discharge Overtemperature Error Count"
+      entity_category: diagnostic
       device_id: ${device_id}
     discharge_undertemperature_error_count:
-      name: "discharge undertemperature error count"
+      name: "${warning_prefix}Discharge Undertemperature Error Count"
+      entity_category: diagnostic
       device_id: ${device_id}
     battery_overvoltage_error_count:
-      name: "battery overvoltage error count"
+      name: "${warning_prefix}Battery Overvoltage Error Count"
+      entity_category: diagnostic
       device_id: ${device_id}
     battery_undervoltage_error_count:
-      name: "battery undervoltage error count"
+      name: "${warning_prefix}Battery Undervoltage Error Count"
+      entity_category: diagnostic
       device_id: ${device_id}
 
   # Average current sensor with exponential filtering
@@ -388,17 +430,17 @@ select:
 switch:
   - platform: ble_client
     ble_client_id: ${device_id}_client
-    name: "enable bluetooth connection"
+    name: "Bluetooth Enable Connection"
     id: ${device_id}_ble_client_switch
     device_id: ${device_id}
 
   - platform: jbd_bms_ble
     jbd_bms_ble_id: ${device_id}_bms
     charging:
-      name: "charging"
+      name: "${name_prefix}Allow Charging MOSFET"
       device_id: ${device_id}
     discharging:
-      name: "discharging"
+      name: "${name_prefix}Allow Discharging MOSFET"
       device_id: ${device_id}
 
 text_sensor:
@@ -416,14 +458,4 @@ text_sensor:
     balancing_cells:
       name: "balancing cells"
       device_id: ${device_id}
-
-
-# Uncomment this section if you want to update the error count sensors periodically
-#
-# interval:
-#   - interval: 30min
-#     then:
-#       - select.set:
-#           id: ${device_id}_read_eeprom_register0
-#           option: "Error Counts"
 
