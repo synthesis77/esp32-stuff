@@ -4,41 +4,34 @@ defaults:
 
 esphome:
   on_boot:
-    - priority: 600
-      then:
-        - lambda: |-
-            // Disable slot early in boot if neither YAML nor flash has a real MAC yet
-            std::string saved = id(${device_id}_saved_mac);
-            std::string yaml_mac = "${mac_address}";
-            if (saved.length() != 17 && (yaml_mac == "00:00:00:00:00:00" || yaml_mac.length() != 17)) {
-              id(${device_id}_client).set_enabled(false);
-            }
     - priority: -100
       then:
         - lambda: |-
-            // Sync dropdown automatically whenever unique_mac_list updates
-            id(unique_mac_list).add_on_state_callback([](std::string state) {
-              id(${device_id}_sync_dropdown).execute();
-            });
-
-            // Seed flash global from YAML mac_address on first boot if flash is empty
-            std::string target_mac = id(${device_id}_saved_mac);
             std::string yaml_mac = "${mac_address}";
-            if (target_mac.length() != 17 && yaml_mac.length() == 17 && yaml_mac != "00:00:00:00:00:00") {
-              target_mac = yaml_mac;
-              id(${device_id}_saved_mac) = target_mac;
+            std::string saved = id(${device_id}_saved_mac);
+
+            // 1. Seed saved_mac from YAML default on first boot if flash is empty
+            if (saved.empty() && yaml_mac.length() == 17 && yaml_mac != "00:00:00:00:00:00") {
+              saved = yaml_mac;
+              id(${device_id}_saved_mac) = saved;
             }
 
-            // Apply saved flash MAC (covers both YAML-seeded and UI-selected MACs)
-            if (target_mac.length() == 17 && target_mac != "00:00:00:00:00:00") {
+            // 2. ONLY touch ble_client if user previously overrode the YAML MAC in the UI
+            if (saved.length() == 17 && saved != "00:00:00:00:00:00" && saved != yaml_mac) {
               uint64_t mac_val = 0;
               unsigned int b[6];
-              if (sscanf(target_mac.c_str(), "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
+              if (sscanf(saved.c_str(), "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
                 for (int i = 0; i < 6; i++) mac_val = (mac_val << 8) | b[i];
+                id(${device_id}_client).set_enabled(false);
                 id(${device_id}_client).set_address(mac_val);
                 id(${device_id}_client).set_enabled(true);
               }
             }
+
+            // 3. Register listener to refresh dropdown whenever scanner updates
+            id(unique_mac_list).add_on_state_callback([](std::string state) {
+              id(${device_id}_sync_dropdown).execute();
+            });
         - script.execute: ${device_id}_sync_dropdown
         - if:
             condition:
@@ -79,40 +72,6 @@ ble_client:
               - delay: 3s
               - script.execute: trigger_ble_scan_burst
 
-button:
-  - platform: template
-    id: ${device_id}_reset_mac_btn
-    name: "Reset BLE MAC to Default"
-    device_id: ${device_id}
-    icon: "mdi:bluetooth-settings"
-    on_press:
-      - lambda: |-
-          std::string default_mac = "${mac_address}";
-          id(${device_id}_connected) = false;
-          id(${device_id}_client).disconnect();
-
-          if (default_mac.length() != 17 || default_mac == "00:00:00:00:00:00") {
-            id(${device_id}_saved_mac) = "00:00:00:00:00:00";
-            id(${device_id}_client).set_enabled(false);
-            id(${device_id}_mac_select).publish_state("None");
-          }
-          else {
-            id(${device_id}_saved_mac) = default_mac;
-            uint64_t mac_val = 0;
-            unsigned int b[6];
-            if (sscanf(default_mac.c_str(), "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
-              for (int i = 0; i < 6; i++) mac_val = (mac_val << 8) | b[i];
-              id(${device_id}_client).set_address(mac_val);
-              id(${device_id}_client).set_enabled(true);
-            }
-          }
-      - script.execute: ${device_id}_sync_dropdown
-      - if:
-          condition:
-            lambda: 'return id(${device_id}_saved_mac).length() == 17 && id(${device_id}_saved_mac) != "00:00:00:00:00:00";'
-          then:
-            - script.execute: trigger_ble_scan_burst
-
 select:
   - platform: template
     id: ${device_id}_mac_select
@@ -128,12 +87,11 @@ select:
             id(${device_id}_saved_mac) = "00:00:00:00:00:00";
             id(${device_id}_connected) = false;
             id(${device_id}_client).set_enabled(false);
-            id(${device_id}_client).disconnect();
             return;
           }
 
           std::string mac = x.substr(0, 17);
-          if (mac == id(${device_id}_saved_mac) && id(${device_id}_connected)) {
+          if (mac == id(${device_id}_saved_mac)) {
             return;
           }
 
@@ -143,15 +101,11 @@ select:
           if (sscanf(mac.c_str(), "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
             for (int i = 0; i < 6; i++) mac_val = (mac_val << 8) | b[i];
             id(${device_id}_connected) = false;
-            id(${device_id}_client).disconnect();
+            id(${device_id}_client).set_enabled(false);
             id(${device_id}_client).set_address(mac_val);
             id(${device_id}_client).set_enabled(true);
           }
-      - if:
-          condition:
-            lambda: 'return id(${device_id}_saved_mac).length() == 17 && id(${device_id}_saved_mac) != "00:00:00:00:00:00";'
-          then:
-            - script.execute: trigger_ble_scan_burst
+      - script.execute: trigger_ble_scan_burst
 
 script:
   - id: ${device_id}_sync_dropdown
@@ -172,7 +126,7 @@ script:
               }
             }
             if (!found) {
-              matched_option = saved + " (Saved)";
+              matched_option = saved + " (Default)";
               opts.push_back(matched_option);
             }
           }
@@ -186,10 +140,8 @@ script:
               c_opts.push_back(s.c_str());
             }
             id(${device_id}_mac_select).traits.set_options(c_opts);
-            id(${device_id}_mac_select).publish_state(matched_option);
-          } else if (id(${device_id}_mac_select).current_option() != matched_option) {
-            id(${device_id}_mac_select).publish_state(matched_option);
           }
+          id(${device_id}_mac_select).publish_state(matched_option);
 
 interval:
   # Watchdog: if a slot has a saved MAC but is disconnected, trigger a scan burst every 2 minutes
