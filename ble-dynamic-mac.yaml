@@ -16,14 +16,9 @@ esphome:
     - priority: -100
       then:
         - lambda: |-
-            // Register state-change callback on ble_scan_switch to drive live 1s sync loop
-            id(ble_scan_switch).add_on_state_callback([](bool state) {
-              if (state) {
-                id(${device_id}_sync_loop).execute();
-              } else {
-                id(${device_id}_sync_loop).stop();
-                id(${device_id}_sync_dropdown).execute();
-              }
+            // Sync dropdown automatically whenever unique_mac_list updates
+            id(unique_mac_list).add_on_state_callback([](std::string state) {
+              id(${device_id}_sync_dropdown).execute();
             });
 
             // Seed flash global from YAML mac_address on first boot if flash is empty
@@ -95,16 +90,16 @@ button:
             id(${device_id}_saved_mac) = "00:00:00:00:00:00";
             id(${device_id}_client).set_enabled(false);
             id(${device_id}_mac_select).publish_state("None");
-            return;
           }
-
-          id(${device_id}_saved_mac) = default_mac;
-          uint64_t mac_val = 0;
-          unsigned int b[6];
-          if (sscanf(default_mac.c_str(), "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
-            for (int i = 0; i < 6; i++) mac_val = (mac_val << 8) | b[i];
-            id(${device_id}_client).set_address(mac_val);
-            id(${device_id}_client).set_enabled(true);
+          else {
+            id(${device_id}_saved_mac) = default_mac;
+            uint64_t mac_val = 0;
+            unsigned int b[6];
+            if (sscanf(default_mac.c_str(), "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
+              for (int i = 0; i < 6; i++) mac_val = (mac_val << 8) | b[i];
+              id(${device_id}_client).set_address(mac_val);
+              id(${device_id}_client).set_enabled(true);
+            }
           }
       - script.execute: ${device_id}_sync_dropdown
       - if:
@@ -154,16 +149,6 @@ select:
             - script.execute: trigger_ble_scan_burst
 
 script:
-  - id: ${device_id}_sync_loop
-    mode: single
-    then:
-      - while:
-          condition:
-            lambda: 'return id(ble_scan_switch).state;'
-          then:
-            - delay: 1s
-            - script.execute: ${device_id}_sync_dropdown
-
   - id: ${device_id}_sync_dropdown
     then:
       - lambda: |-
