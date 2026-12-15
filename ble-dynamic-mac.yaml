@@ -16,6 +16,16 @@ esphome:
     - priority: -100
       then:
         - lambda: |-
+            // Register state-change callback on ble_scan_switch to drive live 1s sync loop
+            id(ble_scan_switch).add_on_state_callback([](bool state) {
+              if (state) {
+                id(${device_id}_sync_loop).execute();
+              } else {
+                id(${device_id}_sync_loop).stop();
+                id(${device_id}_sync_dropdown).execute();
+              }
+            });
+
             // Seed flash global from YAML mac_address on first boot if flash is empty
             std::string target_mac = id(${device_id}_saved_mac);
             std::string yaml_mac = "${mac_address}";
@@ -144,6 +154,16 @@ select:
             - script.execute: trigger_ble_scan_burst
 
 script:
+  - id: ${device_id}_sync_loop
+    mode: single
+    then:
+      - while:
+          condition:
+            lambda: 'return id(ble_scan_switch).state;'
+          then:
+            - delay: 1s
+            - script.execute: ${device_id}_sync_dropdown
+
   - id: ${device_id}_sync_dropdown
     then:
       - lambda: |-
@@ -175,15 +195,6 @@ script:
           }
 
 interval:
-  # Sync dropdown options only while a scan is active (zero CPU/heap churn when idle)
-  - interval: 5s
-    then:
-      - if:
-          condition:
-            lambda: 'return id(ble_scan_active);'
-          then:
-            - script.execute: ${device_id}_sync_dropdown
-
   # Watchdog: if a slot has a saved MAC but is disconnected, trigger a scan burst every 2 minutes
   - interval: 2min
     then:

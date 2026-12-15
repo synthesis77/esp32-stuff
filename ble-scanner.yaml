@@ -12,10 +12,6 @@ globals:
     type: std::vector<std::string>
     restore_value: no
     initial_value: '{"None"}'
-  - id: ble_scan_active
-    type: bool
-    restore_value: no
-    initial_value: 'false'
 
 esp32_ble_tracker:
   scan_parameters:
@@ -105,11 +101,9 @@ switch:
     optimistic: true
     restore_mode: ALWAYS_OFF
     turn_on_action:
-      - lambda: 'id(ble_scan_active) = true;'
       - esp32_ble_tracker.start_scan:
           continuous: true
     turn_off_action:
-      - lambda: 'id(ble_scan_active) = false;'
       - esp32_ble_tracker.stop_scan:
     device_id: BLE_Scanner
 
@@ -134,12 +128,13 @@ button:
       - lambda: |-
           id(discovered_ble_devices) = {"None"};
           id(unique_mac_list).publish_state("None");
-          id(ble_scan_active) = true;
-      - delay: 6s
-      - lambda: |-
-          if (!id(ble_scan_switch).state && !id(trigger_ble_scan_burst).is_running()) {
-            id(ble_scan_active) = false;
-          }
+#      - switch.turn_on: ble_scan_switch
+#      - delay: 50ms
+#      - if:
+#          condition:
+#            lambda: 'return !id(trigger_ble_scan_burst).is_running();'
+#          then:
+#            - switch.turn_off: ble_scan_switch
 
   - platform: template
     name: "Scan for BLE Batteries"
@@ -152,12 +147,6 @@ script:
   - id: trigger_ble_scan_burst
     mode: restart
     then:
-      - lambda: 'id(ble_scan_active) = true;'
-      - esp32_ble_tracker.start_scan:
-          continuous: false
+      - switch.turn_on: ble_scan_switch
       - delay: 15s
-      - esp32_ble_tracker.stop_scan:
-      - lambda: |-
-          if (!id(ble_scan_switch).state) {
-            id(ble_scan_active) = false;
-          }
+      - switch.turn_off: ble_scan_switch
