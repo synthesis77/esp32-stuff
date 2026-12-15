@@ -57,6 +57,11 @@ globals:
     restore_value: false
     initial_value: 'false'
 
+  - id: ${device_id}_dropdown_opts
+    type: std::vector<std::string>
+    restore_value: false
+    initial_value: '{"None"}'
+
 ble_client:
   - id: ${device_id}_client
     mac_address: ${mac_address}
@@ -172,8 +177,15 @@ script:
             }
           }
 
-          if (id(${device_id}_mac_select).traits.get_options() != opts) {
-            id(${device_id}_mac_select).traits.set_options(opts);
+          auto &stored_opts = id(${device_id}_dropdown_opts);
+          if (stored_opts != opts) {
+            stored_opts = opts;
+            FixedVector<const char *> c_opts;
+            c_opts.init(stored_opts.size());
+            for (const auto &s : stored_opts) {
+              c_opts.push_back(s.c_str());
+            }
+            id(${device_id}_mac_select).traits.set_options(c_opts);
             id(${device_id}_mac_select).publish_state(matched_option);
           } else if (id(${device_id}_mac_select).current_option() != matched_option) {
             id(${device_id}_mac_select).publish_state(matched_option);
