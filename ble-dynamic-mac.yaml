@@ -7,6 +7,7 @@ esphome:
     - priority: -100
       then:
         - lambda: |-
+            /*
             std::string yaml_mac = "${mac_address}";
             std::string saved = id(${device_id}_saved_mac);
 
@@ -27,7 +28,7 @@ esphome:
                 id(${device_id}_client).set_enabled(true);
               }
             }
-
+            */
             // 3. Register listener to refresh dropdown whenever scanner updates
             id(unique_mac_list).add_on_state_callback([](std::string state) {
               id(${device_id}_sync_dropdown).execute();
@@ -45,11 +46,11 @@ globals:
     restore_value: true
     initial_value: '""'
 
-  - id: ${device_id}_connected
-    type: bool
-    restore_value: false
-    initial_value: 'false'
-
+#  - id: ${device_id}_connected
+#    type: bool
+#    restore_value: false
+#    initial_value: 'false'
+#
   - id: ${device_id}_dropdown_opts
     type: std::vector<std::string>
     restore_value: false
@@ -59,18 +60,20 @@ ble_client:
   - id: ${device_id}_client
     mac_address: ${mac_address}
     auto_connect: true
-    on_connect:
-      then:
-        - lambda: 'id(${device_id}_connected) = true;'
+#    on_connect:
+#      then:
+#        - lambda: 'id(${device_id}_connected) = true;'
     on_disconnect:
       then:
-        - lambda: 'id(${device_id}_connected) = false;'
-        - if:
-            condition:
-              lambda: 'return id(${device_id}_saved_mac).length() == 17 && id(${device_id}_saved_mac) != "00:00:00:00:00:00";'
-            then:
-              - delay: 3s
-              - script.execute: trigger_ble_scan_burst
+        - delay: 5s
+        - script.execute: trigger_ble_scan_burst
+#        - lambda: 'id(${device_id}_connected) = false;'
+#        - if:
+#            condition:
+#              lambda: 'return id(${device_id}_saved_mac).length() == 17 && id(${device_id}_saved_mac) != "00:00:00:00:00:00";'
+#            then:
+#              - delay: 3s
+#              - script.execute: trigger_ble_scan_burst
 
 select:
   - platform: template
@@ -81,31 +84,31 @@ select:
     optimistic: true
     options:
       - "None"
-    on_value:
-      - lambda: |-
-          if (x == "None" || x.length() < 17) {
-            id(${device_id}_saved_mac) = "00:00:00:00:00:00";
-            id(${device_id}_connected) = false;
-            id(${device_id}_client).set_enabled(false);
-            return;
-          }
-
-          std::string mac = x.substr(0, 17);
-          if (mac == id(${device_id}_saved_mac)) {
-            return;
-          }
-
-          id(${device_id}_saved_mac) = mac;
-          uint64_t mac_val = 0;
-          unsigned int b[6];
-          if (sscanf(mac.c_str(), "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
-            for (int i = 0; i < 6; i++) mac_val = (mac_val << 8) | b[i];
-            id(${device_id}_connected) = false;
-            id(${device_id}_client).set_enabled(false);
-            id(${device_id}_client).set_address(mac_val);
-            id(${device_id}_client).set_enabled(true);
-          }
-      - script.execute: trigger_ble_scan_burst
+#    on_value:
+#      - lambda: |-
+#          if (x == "None" || x.length() < 17) {
+#            id(${device_id}_saved_mac) = "00:00:00:00:00:00";
+#            id(${device_id}_connected) = false;
+#            id(${device_id}_client).set_enabled(false);
+#            return;
+#          }
+#
+#          std::string mac = x.substr(0, 17);
+#          if (mac == id(${device_id}_saved_mac)) {
+#            return;
+#          }
+#
+#          id(${device_id}_saved_mac) = mac;
+#          uint64_t mac_val = 0;
+#          unsigned int b[6];
+#          if (sscanf(mac.c_str(), "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
+#            for (int i = 0; i < 6; i++) mac_val = (mac_val << 8) | b[i];
+#            id(${device_id}_connected) = false;
+#            id(${device_id}_client).set_enabled(false);
+#            id(${device_id}_client).set_address(mac_val);
+#            id(${device_id}_client).set_enabled(true);
+#          }
+#      - script.execute: trigger_ble_scan_burst
 
 script:
   - id: ${device_id}_sync_dropdown
@@ -143,12 +146,12 @@ script:
           }
           id(${device_id}_mac_select).publish_state(matched_option);
 
-interval:
-  # Watchdog: if a slot has a saved MAC but is disconnected, trigger a scan burst every 2 minutes
-  - interval: 2min
-    then:
-      - if:
-          condition:
-            lambda: 'return id(${device_id}_saved_mac).length() == 17 && id(${device_id}_saved_mac) != "00:00:00:00:00:00" && !id(${device_id}_connected);'
-          then:
-            - script.execute: trigger_ble_scan_burst
+#interval:
+#  # Watchdog: if a slot has a saved MAC but is disconnected, trigger a scan burst every 2 minutes
+#  - interval: 2min
+#    then:
+#      - if:
+#          condition:
+#            lambda: 'return id(${device_id}_saved_mac).length() == 17 && id(${device_id}_saved_mac) != "00:00:00:00:00:00" && !id(${device_id}_connected);'
+#          then:
+#            - script.execute: trigger_ble_scan_burst
