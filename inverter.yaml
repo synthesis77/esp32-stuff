@@ -1,11 +1,13 @@
 esphome:
   name: inverter
   friendly_name: Inverter
-  devices: 
+  devices:
     - id: Battery_Rack
       name: "Ecoworthy 51.2v Cubix 100 Rack"
     - id: Battery_String
       name: "Ecoworthy 12.8v 280ah 4s String"
+    - id: Battery_FLA
+      name: "25kWh FLA Forklift Battery"
   
 preferences:
   flash_write_interval: 10min
@@ -59,12 +61,24 @@ external_components:
     refresh: 1h
 
 battery_gauge:
-  - chemistry: lead_acid_flooded #lifepo4
+  - id: battery_level
+    chemistry: lead_acid_flooded #lifepo4
     voltage_source: Battery_Voltage
     current_source: Battery_Current
+    capacity: 880Ah
+    max_charge_voltage: 56V
+  - id: battery_fla_level
+    chemistry: lead_acid_flooded #lifepo4
+    voltage_source: Battery_Voltage
+    current_source: Battery_FLA_Current
     capacity: 500Ah
     max_charge_voltage: 56V
-    #min_open_circuit_voltage: 42V
+  - id: battery_lfp_level
+    chemistry: lifepo4
+    voltage_source: Battery_Voltage
+    current_source: Battery_LFP_Current
+    capacity: 380Ah
+    max_charge_voltage: 56V  #min_open_circuit_voltage: 42V
 #    efficiency: 4% # this is multiplicative with charge_acceptance()
 #    efficiency: 95%
 #    initial_state: 50%
@@ -249,6 +263,11 @@ sensor:
     name: '${name_prefix}Daily Mains Energy'
     id: Daily_Mains_Energy
     power_id: Mains_Power
+
+  - <<: *daily_energy
+    name: '${name_prefix}Daily Charging Energy'
+    id: Daily_Charging_Energy
+    power_id: Charging_Power
 
 # COMBINATION SENSORS from connected inverters
 
@@ -485,9 +504,92 @@ sensor:
   #  id: _External
   #  remote_id:
 
+  - platform: combination
+    type: sum
+    state_class: measurement
+    name: "${name_prefix}Charging Power"
+    id: Charging_Power
+    sources:
+      - source: Battery_Power
+    filters:
+      - clamp:
+          min_value: 0
+
+  - platform: combination
+    type: sum
+    state_class: measurement
+    name: "${name_prefix}Charging Amps"
+    id: Charging_Amps
+    sources:
+      - source: Battery_Current
+    filters:
+      - clamp:
+          min_value: 0
+
+  - platform: combination
+    type: sum
+    state_class: measurement
+    name: "${name_prefix}Battery_LFP_Power"
+    id: Battery_LFP_Power
+    sources:
+      - source: Ecoworthy_Rack_power
+      - source: Ecoworthy_12v_1_power
+      - source: Ecoworthy_12v_2_power
+      - source: Ecoworthy_12v_3_power
+      - source: Ecoworthy_12v_4_power
+        
+  - platform: combination
+    type: linear
+    state_class: measurement
+    name: "${name_prefix}Battery FLA Power"
+    id: Battery_FLA_Power
+    sources:
+      - source: Battery_Power
+        coefficient: 1.0
+      - source: Battery_LFP_Power
+        coefficient: -1.0
+
+  - platform: combination
+    type: linear
+    state_class: measurement
+    name: "${name_prefix}Battery LFP Current"
+    id: Battery_LFP_Current
+    sources:
+      - source: Ecoworthy_Rack_current
+        coefficient: 1.0
+      - source: Ecoworthy_12v_1_current
+        coefficient: 0.25
+      - source: Ecoworthy_12v_2_current
+        coefficient: 0.25
+      - source: Ecoworthy_12v_3_current
+        coefficient: 0.25
+      - source: Ecoworthy_12v_4_current
+        coefficient: 0.25
+
+  - platform: combination
+    type: linear
+    state_class: measurement
+    name: "${name_prefix}Battery FLA Current"
+    id: Battery_FLA_Current
+    sources:
+      - source: Battery_Current
+        coefficient: 1.0
+      - source: Battery_LFP_Current
+        coefficient: -1.0
 
   - platform: battery_gauge
+    battery_gauge_id: battery_level
     name: "${name_prefix}Battery Level"
+    type: state_of_charge
+
+  - platform: battery_gauge
+    battery_gauge_id: battery_fla_level
+    name: "${name_prefix}Battery FLA Level"
+    type: state_of_charge
+
+  - platform: battery_gauge
+    battery_gauge_id: battery_lfp_level
+    name: "${name_prefix}Battery LFP Level"
     type: state_of_charge
 
   
