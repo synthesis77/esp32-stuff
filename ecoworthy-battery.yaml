@@ -29,7 +29,6 @@ packages:
       - path: ble-dynamic-mac.yaml
         vars:
           device_id: ${device_id}
-          client_id: ${device_id}_client
           mac_address: ${mac_address}
 
   # Individual time estimation packages from remote repository
@@ -181,10 +180,11 @@ sensor:
       device_id: ${device_id}
     current:
       name: '${name_prefix}Current'
-      device_id: ${device_id}
       id: ${device_id}_current
+      device_id: ${device_id}
     power:
       name: '${name_prefix}Power'
+      id: ${device_id}_power
       device_id: ${device_id}
     charging_power:
       name: "Charging Power"
@@ -194,6 +194,7 @@ sensor:
       device_id: ${device_id}
     state_of_charge:
       name: '${name_prefix}State of Charge'
+      id: ${device_id}_soc
       device_id: ${device_id}
     nominal_capacity:
       name: "Nominal Capacity"
@@ -214,6 +215,7 @@ sensor:
       device_id: ${device_id}
     total_voltage:
       name: "${name_prefix}Voltage"
+      id: ${device_id}_voltage
       device_id: ${device_id}
     average_cell_voltage:
       name: "${cell_prefix}Average Cell Voltage"
@@ -458,4 +460,13 @@ text_sensor:
     balancing_cells:
       name: "balancing cells"
       device_id: ${device_id}
+
+# Uncomment this section if you want to update the error count sensors periodically
+#
+# interval:
+#   - interval: 30min
+#     then:
+#       - select.set:
+#           id: ${device_id}_read_eeprom_register0
+#           option: "Error Counts"
 
